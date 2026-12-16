@@ -118,6 +118,26 @@ class CoordinatorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(STUBS.clients), 2)
         self.assertTrue(self.coordinator.connected)
 
+    async def test_unchanged_advert_after_power_cycle_reconnects(self):
+        # The change-driven callback stays silent when the thermometer comes back
+        # with the same advertisement data; the every-advertisement one must do it.
+        await self.start()
+        self.assertEqual(STUBS.every_advert_address, ADDRESS)
+        STUBS.clients[0].notify_callback(None, bytearray(GOOD_FRAME))
+        await asyncio.sleep(0.01)
+        STUBS.clients[0].drop()
+        STUBS.every_advert_callback(object())
+        await self.entry.settle()
+        self.assertEqual(len(STUBS.clients), 2)
+        self.assertTrue(self.coordinator.connected)
+
+    async def test_stop_cancels_both_registrations(self):
+        cancel = self.coordinator.async_start()
+        await self.entry.settle()
+        cancel()
+        self.assertTrue(STUBS.cancelled)
+        self.assertTrue(STUBS.every_cancelled)
+
     async def test_drop_before_any_data_backs_off(self):
         await self.start()
         STUBS.clients[0].drop()

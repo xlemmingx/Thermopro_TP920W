@@ -58,7 +58,10 @@ class Stubs:
         self.clients = []
         self.stale_closed = []
         self.advert_callback = None
+        self.every_advert_callback = None
+        self.every_advert_address = None
         self.cancelled = False
+        self.every_cancelled = False
         self.registered_matcher = None
 
     async def establish(self, client_class, device, name, disconnected_callback=None, **kwargs):
@@ -105,6 +108,15 @@ def install() -> Stubs:
 
         return cancel
 
+    def register_advertisement_callback(hass, callback, address):
+        stubs.every_advert_callback = callback
+        stubs.every_advert_address = address
+
+        def cancel():
+            stubs.every_cancelled = True
+
+        return cancel
+
     def ble_device_from_address(hass, address, connectable=True):
         return object() if stubs.device_present else None
 
@@ -113,6 +125,7 @@ def install() -> Stubs:
     bluetooth = module(
         "homeassistant.components.bluetooth",
         async_register_callback=register_callback,
+        async_register_advertisement_callback=register_advertisement_callback,
         async_ble_device_from_address=ble_device_from_address,
         BluetoothScanningMode=types.SimpleNamespace(PASSIVE="passive", ACTIVE="active"),
         BluetoothServiceInfoBleak=object,

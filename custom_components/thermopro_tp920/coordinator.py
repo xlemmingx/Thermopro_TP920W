@@ -87,8 +87,22 @@ class TP920Coordinator:
             BluetoothCallbackMatcher({ADDRESS: self.address}),
             BluetoothScanningMode.PASSIVE,
         )
+        # async_register_callback only fires when the advertisement data changes.
+        # After a power cycle the thermometer sends the same data as before, so
+        # also listen to every advertisement to notice it is back.
+        cancel_every = bluetooth.async_register_advertisement_callback(
+            self.hass,
+            lambda service_info: self._async_on_advertisement(service_info, None),
+            self.address,
+        )
         self._async_schedule_connect()
-        return cancel
+
+        @callback
+        def _cancel() -> None:
+            cancel()
+            cancel_every()
+
+        return _cancel
 
     async def async_shutdown(self) -> None:
         """Disconnect and stop reconnecting."""
