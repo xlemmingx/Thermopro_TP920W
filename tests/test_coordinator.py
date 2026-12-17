@@ -86,7 +86,7 @@ class CoordinatorTests(unittest.IsolatedAsyncioTestCase):
         await self.start()
         client = STUBS.clients[0]
         self.assertTrue(self.coordinator.connected)
-        self.assertEqual(len(client.writes), 4)
+        self.assertEqual(len(client.writes), 6)
         self.assertEqual(client.writes[0][:2], bytes([protocol.CMD_LOGIN, 9]))
         self.assertEqual(client.writes[-1], protocol.unit_command(True))
         self.assertEqual(STUBS.stale_closed, [ADDRESS])

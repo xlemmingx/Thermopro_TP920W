@@ -12,8 +12,9 @@ Frame format (both directions)::
 the thermometer are always padded to 20 bytes; the padding is stale buffer
 content and is ignored.
 
-Only the pieces needed to read temperatures are implemented. Alarm/target
-commands (cmd 0x23) are seen in the capture but are not used.
+Only the pieces needed to read temperatures are implemented, plus the alarm
+clearing (cmd 0x23) the app sends at startup, so the unit does not keep beeping
+for alarms that were left set on it.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ NOTIFY_UUID = "1086fff2-3343-4817-8bb2-b32206336ce8"  # NOTIFY, READ
 
 CMD_LOGIN = 0x01
 CMD_UNIT = 0x20
+CMD_ALARM = 0x23
 CMD_TIME = 0x28
 CMD_TELEMETRY = 0x30  # device -> host temperature frame; host -> device ack
 CMD_INFO = 0x41
@@ -91,9 +93,28 @@ def unit_command(fahrenheit: bool) -> bytes:
     return build_command(CMD_UNIT, bytes([UNIT_FAHRENHEIT if fahrenheit else UNIT_CELSIUS]))
 
 
+# Probe selectors seen in the app's startup alarm writes (``23 06 02|04 ...``).
+ALARM_PROBES = (0x02, 0x04)
+
+
+def alarm_clear_command(probe: int) -> bytes:
+    """Clear the alarm thresholds of one probe: ``23 06 <probe> 00 ff ff ff ff``.
+
+    Verbatim from the app's startup writes; ``ff ff`` is the "unset" value
+    seen in telemetry. Without it the unit keeps alarms set earlier and beeps.
+    """
+    return build_command(CMD_ALARM, bytes([probe, 0x00, 0xFF, 0xFF, 0xFF, 0xFF]))
+
+
 def handshake(now: datetime, fahrenheit: bool = True) -> list[bytes]:
-    """Commands the app sends after subscribing, in order."""
-    return [login_command(), INFO_REQUEST, time_command(now), unit_command(fahrenheit)]
+    """Commands sent after subscribing, in order; the unit write stays last."""
+    return [
+        login_command(),
+        INFO_REQUEST,
+        time_command(now),
+        *(alarm_clear_command(probe) for probe in ALARM_PROBES),
+        unit_command(fahrenheit),
+    ]
 
 
 @dataclass(frozen=True)

@@ -59,7 +59,21 @@ class BuildCommandTests(unittest.TestCase):
 
     def test_handshake_order(self):
         commands = protocol.handshake(CAPTURE_TIME, True)
-        self.assertEqual(commands, [CAPTURED_LOGIN, CAPTURED_INFO, CAPTURED_TIME, CAPTURED_UNIT_F])
+        self.assertEqual(
+            commands,
+            [
+                CAPTURED_LOGIN,
+                CAPTURED_INFO,
+                CAPTURED_TIME,
+                protocol.alarm_clear_command(0x02),
+                protocol.alarm_clear_command(0x04),
+                CAPTURED_UNIT_F,
+            ],
+        )
+
+    def test_alarm_clear_command_matches_app_write(self):
+        self.assertEqual(protocol.alarm_clear_command(0x02), bytes.fromhex("23060200ffffffff27"))
+        self.assertEqual(protocol.alarm_clear_command(0x04), bytes.fromhex("23060400ffffffff29"))
 
     def test_every_captured_write_has_a_valid_checksum(self):
         for frame in (CAPTURED_LOGIN, CAPTURED_INFO, CAPTURED_TIME, CAPTURED_UNIT_F, CAPTURED_ACK):
